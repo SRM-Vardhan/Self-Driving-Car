@@ -7,21 +7,13 @@ endif()
 
 find_package(ament_cmake REQUIRED)
 
-# 1. Install the Launch Files (The Ignition Keys)
-install(DIRECTORY
-  launch
-  DESTINATION share/${PROJECT_NAME}
-)
-
-# 2. Install the URDF (The Body)
-install(DIRECTORY
-  urdf
-  DESTINATION share/${PROJECT_NAME}
-)
-
-# 3. Install RViz Configs (The Visualizer Settings)
-install(DIRECTORY
-  rviz
+# Install launch files, URDF, RViz configurations and Gazebo worlds
+install(
+  DIRECTORY
+    launch
+    urdf
+    rviz
+    worlds
   DESTINATION share/${PROJECT_NAME}
 )
 

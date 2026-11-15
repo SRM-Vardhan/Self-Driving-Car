@@ -23,7 +23,7 @@ def generate_launch_description():
     )
 
     world_path = os.path.join(
-        gz_share, 'worlds', 'empty.sdf'
+        pkg_share, 'worlds', 'my_car_world.sdf'
     )
 
     # Process the robot Xacro
