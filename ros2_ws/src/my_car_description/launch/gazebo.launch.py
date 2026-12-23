@@ -10,7 +10,12 @@ def generate_launch_description():
     pkg_share = get_package_share_directory(pkg_name)
 
     tb3_gazebo_share = get_package_share_directory('turtlebot3_gazebo')
-    world_path = os.path.join(tb3_gazebo_share, 'worlds', 'turtlebot3_world.world')
+    tb3_models_path = os.path.join(tb3_gazebo_share, 'models')
+    existing_model_path = os.environ.get('GAZEBO_MODEL_PATH', '')
+    os.environ['GAZEBO_MODEL_PATH'] = (
+        f'{tb3_models_path}:{existing_model_path}' if existing_model_path else tb3_models_path
+    )
+    world_path = os.path.join(pkg_share, 'worlds', 'turtlebot3_arena.world')
 
     # 1. Process the URDF
     xacro_file = os.path.join(pkg_share, 'urdf', 'my_car.urdf.xacro')

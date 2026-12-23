@@ -4,6 +4,8 @@ import math
 import rclpy
 from rclpy.node import Node
 from rclpy.qos import QoSProfile, ReliabilityPolicy, DurabilityPolicy
+from geometry_msgs.msg import Pose
+from tf2_ros import Buffer, TransformListener, TransformException
 
 from nav_msgs.msg import OccupancyGrid, Path, Odometry
 from geometry_msgs.msg import Point, PoseStamped
@@ -38,12 +40,28 @@ class GlobalPlannerNode(Node):
             10
         )
 
-        self.odom_sub = self.create_subscription(
-            Odometry,
-            '/odom',
-            self.odom_callback,
-            10
-        )
+        self.declare_parameter('use_tf_pose', True)
+        self.declare_parameter('odom_topic', '/odom')
+        self.declare_parameter('map_frame', 'map')
+        self.declare_parameter('base_frame', 'base_link')
+        self.use_tf_pose = bool(self.get_parameter('use_tf_pose').value)
+        self.odom_topic = str(self.get_parameter('odom_topic').value)
+        self.map_frame = str(self.get_parameter('map_frame').value)
+        self.base_frame = str(self.get_parameter('base_frame').value)
+
+        self.tf_buffer = Buffer()
+        self.tf_listener = TransformListener(self.tf_buffer, self)
+        self.odom_sub = None
+        self.pose_timer = None
+        if self.use_tf_pose:
+            self.pose_timer = self.create_timer(0.2, self._update_pose_from_tf)
+        else:
+            self.odom_sub = self.create_subscription(
+                Odometry,
+                self.odom_topic,
+                self.odom_callback,
+                10
+            )
 
         # ==========================================
         # PUBLISHER
@@ -525,7 +543,26 @@ class GlobalPlannerNode(Node):
     # MAIN PLANNING FUNCTION
     # ==========================================
 
+    def _update_pose_from_tf(self):
+        try:
+            tf = self.tf_buffer.lookup_transform(
+                self.map_frame,
+                self.base_frame,
+                rclpy.time.Time()
+            )
+        except TransformException:
+            return
+        pose = Pose()
+        pose.position.x = tf.transform.translation.x
+        pose.position.y = tf.transform.translation.y
+        pose.position.z = tf.transform.translation.z
+        pose.orientation = tf.transform.rotation
+        self.current_pose = pose
+
     def plan_path(self):
+
+        if self.use_tf_pose:
+            self._update_pose_from_tf()
 
         if self.current_map is None:
             return

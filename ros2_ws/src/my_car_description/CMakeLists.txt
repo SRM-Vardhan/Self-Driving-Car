@@ -25,4 +25,10 @@ install(DIRECTORY
   DESTINATION share/${PROJECT_NAME}
 )
 
+# 4. Install Worlds
+install(DIRECTORY
+  worlds
+  DESTINATION share/${PROJECT_NAME}
+)
+
 ament_package()
