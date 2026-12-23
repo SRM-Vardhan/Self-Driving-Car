@@ -138,7 +138,6 @@ class FullErrorStateEKF:
         self.R_gps_vel = np.diag([0.1, 0.1, 0.2]) ** 2   # Doppler velocity is much better than position
         self.gps_min_sigma_pos = 0.01                    # floor so a receiver can't claim 0 m error
         self.gps_min_sigma_vel = 0.03
-        self.gps_lever_arm = np.zeros(3)                 # antenna position in body frame [m]; SET THIS
         self.gps_max_rejects = 5                         # consecutive gate rejections before forcing an update
         self._gps_rejects = 0
         self._w_last = np.zeros(3)                        # last bias-corrected gyro (for velocity lever arm)
@@ -257,9 +256,9 @@ class FullErrorStateEKF:
         return self._gps_update(y, H, R, gate)
 
     # ---------------- Wheel encoders ----------------
-    def update_wheel_velocity(self, v_left, v_right, gate=CHI2_99[3]):
-        """Forward speed from wheels + non-holonomic constraint (no lateral / vertical motion)."""
-        v_meas = np.array([0.5 * (v_left + v_right), 0.0, 0.0])
+    def update_wheel_velocity(self, v_left, v_right, gate=CHI2_99[3], v_lat=0.0):
+        """Forward speed from wheels + non-holonomic constraint (v_lat accounts for rear-axle lever arm)."""
+        v_meas = np.array([0.5 * (v_left + v_right), v_lat, 0.0])
 
         Rm = quat_to_rotmat(self.q)
         v_pred = Rm.T @ self.v

@@ -44,6 +44,8 @@ class GlobalPlannerNode(Node):
         self.declare_parameter('odom_topic', '/odom')
         self.declare_parameter('map_frame', 'map')
         self.declare_parameter('base_frame', 'base_link')
+        self.declare_parameter('inflation_radius', 0.30)
+        self.inflation_radius = float(self.get_parameter('inflation_radius').value)
         self.use_tf_pose = bool(self.get_parameter('use_tf_pose').value)
         self.odom_topic = str(self.get_parameter('odom_topic').value)
         self.map_frame = str(self.get_parameter('map_frame').value)
@@ -78,6 +80,7 @@ class GlobalPlannerNode(Node):
         # ==========================================
 
         self.current_map = None
+        self.inflated_grid = None
         self.current_pose = None
         self.target_waypoint = None
 
@@ -95,6 +98,7 @@ class GlobalPlannerNode(Node):
     def map_callback(self, msg):
 
         self.current_map = msg
+        self._build_inflated_map(msg)
 
         if (
             self.current_pose is not None
@@ -191,6 +195,38 @@ class GlobalPlannerNode(Node):
     # CHECK WHETHER CELL IS FREE
     # ==========================================
 
+    def _build_inflated_map(self, msg):
+        width = msg.info.width
+        height = msg.info.height
+        res = msg.info.resolution
+        data = msg.data
+        blocked = bytearray(width * height)
+
+        r_f = max(0.0, self.inflation_radius) / res
+        r_cells = int(r_f) + 1
+        r_sq = r_f * r_f
+        offsets = [
+            (dx, dy)
+            for dy in range(-r_cells, r_cells + 1)
+            for dx in range(-r_cells, r_cells + 1)
+            if dx * dx + dy * dy <= r_sq + 1e-9
+        ]
+
+        for y in range(height):
+            row = y * width
+            for x in range(width):
+                v = data[row + x]
+                if v < 0:
+                    blocked[row + x] = 1
+                elif v >= self.occupied_threshold:
+                    for dx, dy in offsets:
+                        nx = x + dx
+                        ny = y + dy
+                        if 0 <= nx < width and 0 <= ny < height:
+                            blocked[ny * width + nx] = 1
+
+        self.inflated_grid = blocked
+
     def is_free(self, x, y):
 
         if not self.is_inside_map(x, y):
@@ -199,6 +235,9 @@ class GlobalPlannerNode(Node):
         width = self.current_map.info.width
 
         index = y * width + x
+
+        if self.inflated_grid is not None:
+            return self.inflated_grid[index] == 0
 
         value = self.current_map.data[index]
 

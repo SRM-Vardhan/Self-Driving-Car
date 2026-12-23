@@ -12,7 +12,7 @@ from rclpy.qos import (
 from sensor_msgs.msg import Imu, JointState, NavSatFix
 from tf2_ros import TransformBroadcaster
 
-from my_car_localization.eskf_math import FullErrorStateEKF, GeodeticToENU
+from my_car_localization.eskf_math import CHI2_99, FullErrorStateEKF, GeodeticToENU
 
 
 class EKFNode(Node):
@@ -47,6 +47,11 @@ class EKFNode(Node):
         self.declare_parameter('max_wheel_speed_mps', 5.0)
         self.declare_parameter('zupt_hold_sec', 0.30)
         self.declare_parameter('imu_cal_samples', 25)
+        self.declare_parameter('init_gyro_bias_std', 0.001)
+        self.declare_parameter('wheel_vx_sigma', 0.05)
+        self.declare_parameter('wheel_vy_sigma', 0.15)
+        self.declare_parameter('wheel_vz_sigma', 0.15)
+        self.declare_parameter('rear_axle_to_base_x', 0.25)
 
         self.wheel_radius = float(self.get_parameter('wheel_radius').value)
         self.left_wheel_joint = str(self.get_parameter('left_wheel_joint').value)
@@ -70,6 +75,11 @@ class EKFNode(Node):
         self.max_wheel_speed_mps = float(self.get_parameter('max_wheel_speed_mps').value)
         self.zupt_hold_sec = float(self.get_parameter('zupt_hold_sec').value)
         self.imu_cal_samples = int(self.get_parameter('imu_cal_samples').value)
+        self.init_gyro_bias_std = float(self.get_parameter('init_gyro_bias_std').value)
+        self.wheel_vx_sigma = float(self.get_parameter('wheel_vx_sigma').value)
+        self.wheel_vy_sigma = float(self.get_parameter('wheel_vy_sigma').value)
+        self.wheel_vz_sigma = float(self.get_parameter('wheel_vz_sigma').value)
+        self.rear_axle_to_base_x = float(self.get_parameter('rear_axle_to_base_x').value)
 
         self.ekf = FullErrorStateEKF()
         self._reset_filter_state()
@@ -107,6 +117,7 @@ class EKFNode(Node):
 
         self.get_logger().info(
             f"EKF ready (wheel_radius={self.wheel_radius:.4f} m, "
+            f"rear_axle_to_base_x={self.rear_axle_to_base_x:.3f} m, "
             f"use_gps_position={self.use_gps_position}, planar_mode={self.planar_mode}, "
             f"publish_tf={self.publish_tf})."
         )
@@ -119,13 +130,18 @@ class EKFNode(Node):
         self.ekf.bg = np.zeros(3)
         self.ekf.gps_lever_arm = np.zeros(3)  # Lever arm handled explicitly on GPS anchor updates
         self.ekf.sigma_a = 0.05
-        self.ekf.R_wheel = np.diag([0.02, 0.02, 0.05]) ** 2
+        self.ekf.R_wheel = np.diag([
+            self.wheel_vx_sigma,
+            self.wheel_vy_sigma,
+            self.wheel_vz_sigma,
+        ]) ** 2
+        bg_var = self.init_gyro_bias_std ** 2
         self.ekf.P = np.diag([
             0.05, 0.05, 0.05,
             0.05, 0.05, 0.05,
-            0.002, 0.002, 0.002,
+            1e-4, 1e-4, 1e-5,
             0.005, 0.005, 0.005,
-            0.001, 0.001, 0.001,
+            bg_var, bg_var, bg_var,
         ])
 
         self.geo2enu = None
@@ -133,7 +149,7 @@ class EKFNode(Node):
         self.last_imu_time = None
         self.last_joint_time = None
         self.last_wheel_pos = None
-        self.wheel_anchor_p = np.zeros(3)
+        self.rear_axle_p = np.zeros(3)
         self.cmd_active = False
         self.stationary_since = None
         self.is_stationary = False
@@ -141,6 +157,19 @@ class EKFNode(Node):
         self._init_gyros = []
         self._imu_calibrated = False
         self._last_w_body = np.zeros(3)
+
+    def _forward_xy(self):
+        Rm = self.ekf.get_state()['rotmat']
+        fwd = np.array([Rm[0, 0], Rm[1, 0], 0.0])
+        n = np.linalg.norm(fwd[:2])
+        if n > 1e-6:
+            fwd[:2] /= n
+        else:
+            fwd[:] = [1.0, 0.0, 0.0]
+        return fwd
+
+    def _base_from_rear(self):
+        return self.rear_axle_p + self._forward_xy() * self.rear_axle_to_base_x
 
     def cmd_callback(self, msg):
         if abs(msg.linear.x) > 0.01 or abs(msg.angular.z) > 0.01:
@@ -185,7 +214,8 @@ class EKFNode(Node):
                     self.ekf.ba = Rm.T @ (Rm @ mean_accel + self.ekf.g)
                 if np.linalg.norm(mean_gyro) < 0.1:
                     self.ekf.bg = mean_gyro
-                self.wheel_anchor_p = self.ekf.p.copy()
+                self.rear_axle_p = self.ekf.p - self._forward_xy() * self.rear_axle_to_base_x
+                self.rear_axle_p[2] = 0.0
                 self._imu_calibrated = True
                 self.get_logger().info('IMU attitude, accel bias, and gyro bias calibrated.')
             return
@@ -200,7 +230,7 @@ class EKFNode(Node):
         if self.is_stationary:
             self.ekf.v[:] = 0.0
             self._last_w_body[:] = 0.0
-            self.ekf.p[:2] = self.wheel_anchor_p[:2]
+            self.ekf.p[:2] = self._base_from_rear()[:2]
             if self.planar_mode:
                 self.ekf.p[2] = 0.0
             self.publish_state(msg.header.stamp)
@@ -208,7 +238,7 @@ class EKFNode(Node):
 
         self._last_w_body = gyro - self.ekf.bg
         self.ekf.predict(accel, gyro, dt)
-        self.ekf.p[:2] = self.wheel_anchor_p[:2]
+        self.ekf.p[:2] = self._base_from_rear()[:2]
         if self.planar_mode:
             self.ekf.p[2] = 0.0
             self.ekf.v[2] = 0.0
@@ -271,9 +301,11 @@ class EKFNode(Node):
             elif (current_time - self.stationary_since) >= self.zupt_hold_sec:
                 self.is_stationary = True
                 self.ekf.v[:] = 0.0
-                self.ekf.P[3:6, 3:6] = np.eye(3) * 0.05
+                self.ekf.P[3:6, :] = 0.0
+                self.ekf.P[:, 3:6] = 0.0
+                self.ekf.P[3:6, 3:6] = np.eye(3) * 0.01
                 return
-            self.ekf.update_wheel_velocity(0.0, 0.0, gate=None)
+            self.ekf.update_wheel_velocity(0.0, 0.0, gate=CHI2_99[3])
             return
 
         v_left = ds_l / dt
@@ -289,15 +321,11 @@ class EKFNode(Node):
         self.is_stationary = False
 
         ds = 0.5 * (ds_l + ds_r)
-        Rm = self.ekf.get_state()['rotmat']
-        forward_xy = np.array([Rm[0, 0], Rm[1, 0], 0.0])
-        norm_xy = np.linalg.norm(forward_xy[:2])
-        if norm_xy > 1e-6:
-            forward_xy[:2] /= norm_xy
-        self.wheel_anchor_p += forward_xy * ds
-        self.ekf.p[:2] = self.wheel_anchor_p[:2]
+        self.rear_axle_p += self._forward_xy() * ds
+        self.ekf.p[:2] = self._base_from_rear()[:2]
 
-        self.ekf.update_wheel_velocity(v_left, v_right, gate=None)
+        v_lat = float(self._last_w_body[2]) * self.rear_axle_to_base_x
+        self.ekf.update_wheel_velocity(v_left, v_right, gate=CHI2_99[3], v_lat=v_lat)
 
     def gps_callback(self, msg):
         if not self.use_gps_position or not self._imu_calibrated:
@@ -338,7 +366,7 @@ class EKFNode(Node):
         enu_pos = self.geo2enu(msg.latitude, msg.longitude, msg.altitude)
         lever_shift = (Rm @ self.gps_lever_arm)[:2] - self._gps_init_lever_enu
         body_gps_xy = enu_pos[:2] - lever_shift
-        err = body_gps_xy - self.wheel_anchor_p[:2]
+        err = body_gps_xy - self._base_from_rear()[:2]
         if np.linalg.norm(err) > self.gps_max_jump_m:
             self.get_logger().warn(
                 f'Rejected GPS jump ({np.linalg.norm(err):.2f} m from wheel anchor).',
@@ -346,7 +374,7 @@ class EKFNode(Node):
             )
             return
 
-        self.wheel_anchor_p[:2] += self.gps_gain * err
+        self.rear_axle_p[:2] += self.gps_gain * err
 
     def publish_state(self, stamp):
         state = self.ekf.get_state()

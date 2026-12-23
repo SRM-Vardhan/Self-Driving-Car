@@ -14,6 +14,7 @@
   <depend>sensor_msgs</depend>
   <exec_depend>my_car_interfaces</exec_depend>
   <exec_depend>tf2_ros</exec_depend>
+  <depend>tf2_ros</depend>
   <exec_depend>tf2_geometry_msgs</exec_depend>
 
   <test_depend>ament_copyright</test_depend>
