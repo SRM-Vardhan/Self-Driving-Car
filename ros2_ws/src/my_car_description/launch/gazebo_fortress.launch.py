@@ -23,7 +23,7 @@ def generate_launch_description():
     )
 
     world_path = os.path.join(
-        pkg_share, 'worlds', 'my_car_world.sdf'
+        pkg_share, 'worlds', 'turtlebot3_fortress_world.sdf'
     )
 
     # Process the robot Xacro
@@ -59,7 +59,7 @@ def generate_launch_description():
         package='ros_gz_sim',
         executable='create',
         arguments=[
-            '-world', 'empty',
+            '-world', 'default',
             '-topic', 'robot_description',
             '-name', 'my_car',
             '-x', '-2.0',
