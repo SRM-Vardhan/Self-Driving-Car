@@ -605,6 +605,501 @@ class MPCController:
 
             return None
 
+# ================================================================
+# REVERSE MOTION PLANNER
+# ================================================================
+
+class ReversePlanner:
+
+    """
+    IDLE -> STOP_BEFORE -> REVERSING -> STOP_AFTER -> PASSING -> IDLE
+
+    Reverse paths are constant-steering arcs of the bicycle model.
+    All geometry is in base_link (x forward, y left).
+    """
+
+    STEERING_FRACTIONS = [0.0, 0.5, -0.5, 1.0, -1.0]
+
+    def __init__(self, node, params):
+
+        self.node = node
+        self.logger = node.get_logger()
+        self.params = params
+
+        def get(name):
+            return node.get_parameter(name).value
+
+        self.speed = get('reverse.speed')
+        self.blocked_time = get('reverse.blocked_time')
+        self.pause_time = get('reverse.pause_time')
+        self.min_distance = get('reverse.min_distance')
+        self.max_distance = get('reverse.max_distance')
+        self.max_attempts = get('reverse.max_attempts')
+        self.rear_overhang = get('reverse.rear_overhang')
+        self.front_overhang = 0.20   # same value the LiDAR filter uses
+
+        # Separate instance, so trial checks do not disturb the
+        # forward planner's left/right memory.
+        self.probe = ObstaclePathPlanner(node, params)
+
+        self.attempts = 0
+        self.first_reverse_position = None
+        self.reset()
+
+    def reset(self):
+
+        self.state = 'IDLE'
+        self.blocked_since = None
+        self.state_since = None
+        self.last_tick = None
+        self.delta = 0.0
+        self.distance = 0.0
+        self.travelled = 0.0
+        self.last_position = None
+        self.detour = None
+        self.pass_point = None
+
+    # ---------------- geometry ----------------
+
+    def arc_pose(self, delta, d):
+
+        """Pose (x, y, yaw) after reversing d metres with steering delta."""
+
+        k = np.tan(delta) / self.params['wheelbase']
+
+        if abs(k) < 1e-6:
+            return -d, 0.0, 0.0
+
+        yaw = -k * d
+
+        return np.sin(yaw) / k, (1.0 - np.cos(yaw)) / k, yaw
+
+    def all_obstacles(self):
+
+        front = self.node.obstacles_base
+        rear = self.node.rear_obstacles_base
+
+        return np.vstack([front.reshape(-1, 2), rear.reshape(-1, 2)])
+
+    # ---------------- 4. rear obstacle check ----------------
+
+    def arc_is_clear(self, delta, length):
+
+        if self.node.rear_obstacles_base is None:
+            return False   # no rear coverage -> never reverse
+
+        obs = self.all_obstacles()
+
+        if len(obs) == 0:
+            return True
+
+        margin = self.params['min_clearance']
+        half_width = self.params['vehicle_half_width'] + margin
+
+        for d in np.append(np.arange(0.0, length, 0.05), length):
+
+            x, y, yaw = self.arc_pose(delta, d)
+
+            dx = obs[:, 0] - x
+            dy = obs[:, 1] - y
+
+            lx = np.cos(yaw) * dx + np.sin(yaw) * dy
+            ly = -np.sin(yaw) * dx + np.cos(yaw) * dy
+
+            hit = (
+                (lx >= -(self.rear_overhang + margin))
+                & (lx <= self.front_overhang)
+                & (np.abs(ly) <= half_width)
+            )
+
+            if np.any(hit):
+                return False
+
+        return True
+
+    # ---------------- 1. obstacle detection ----------------
+
+    def forward_blocked(self, trajectory):
+
+        obs = self.node.obstacles_base
+
+        if len(obs) == 0:
+            return False
+
+        if np.min(np.hypot(obs[:, 0], obs[:, 1])) < (
+            self.params['emergency_stop_distance']
+        ):
+            return True
+
+        # Stalled close to an obstacle also counts as blocked.
+        if (
+            abs(self.node.signed_velocity) < 0.03
+            and np.min(np.hypot(obs[:, 0], obs[:, 1])) < 0.8
+        ):
+            return True
+
+        _, _, success = self.probe.choose_safe_path(
+            trajectory, self.node.obstacles_in_world()
+        )
+
+        return not success
+
+    # ---------------- 3. reverse trajectory ----------------
+
+    def make_detour(self, trajectory, obstacles, position):
+
+        """
+        A detour the car can really steer, from `position` (on the
+        path) past the obstacle. Returns (path, pass_index) or None.
+        Obstacles and trajectory are in the odom frame.
+        """
+
+        if not trajectory or len(obstacles) == 0:
+            return None
+
+        tx = np.array([p['x'] for p in trajectory])
+        ty = np.array([p['y'] for p in trajectory])
+        th = np.array([p['theta'] for p in trajectory])
+        s = np.concatenate(
+            ([0.0], np.cumsum(np.hypot(np.diff(tx), np.diff(ty))))
+        )
+
+        radius = (
+            self.params['vehicle_half_width'] + self.params['min_clearance']
+        )
+
+        d = np.hypot(
+            tx[:, None] - obstacles[None, :, 0],
+            ty[:, None] - obstacles[None, :, 1]
+        )
+        blocked = np.where(d.min(axis=1) < radius)[0]
+
+        if len(blocked) == 0:
+            return None
+
+        end = min(int(blocked[-1]) + 6, len(tx) - 1)   # about 0.6 m past
+
+        # Where the car actually is, sideways from the path.
+        start = (
+            -(position[0] - tx[0]) * np.sin(th[0])
+            + (position[1] - ty[0]) * np.cos(th[0])
+        )
+
+        max_curvature = 0.85 * (
+            np.tan(self.params['max_steering_angle'])
+            / self.params['wheelbase']
+        )
+        limit = self.params['max_avoidance_offset']
+
+        for size in np.arange(0.35, limit + 1e-6, 0.05):
+
+            for offset in (size, -size):   # left first
+
+                # Smoothstep curvature peaks at 6 * shift / length^2.
+                length = max(
+                    0.5, np.sqrt(6.0 * abs(offset - start) / max_curvature)
+                )
+                r = np.clip(s / length, 0.0, 1.0)
+                lateral = start + (offset - start) * r * r * (3.0 - 2.0 * r)
+
+                px = tx - lateral * np.sin(th)
+                py = ty + lateral * np.cos(th)
+
+                gap = np.hypot(
+                    px[:, None] - obstacles[None, :, 0],
+                    py[:, None] - obstacles[None, :, 1]
+                )
+
+                # Extra 5 cm for MPC tracking error.
+                if gap.min() < radius + 0.05:
+                    continue
+
+                heading = np.arctan2(np.gradient(py), np.gradient(px))
+
+                return [
+                    {'x': float(px[i]), 'y': float(py[i]),
+                     'theta': float(heading[i])}
+                    for i in range(len(px))
+                ], end
+
+        return None
+
+    def forward_possible_from(self, delta, d, path_xy):
+
+        """After this reverse arc, is there a drivable way past?"""
+
+        x, y, yaw = self.arc_pose(delta, d)
+
+        px, py, heading, _ = self.node.current_state
+        c, s = np.cos(heading), np.sin(heading)
+        rotation = np.array([[c, -s], [s, c]])
+
+        end = rotation @ np.array([x, y]) + np.array([px, py])
+        world = self.all_obstacles() @ rotation.T + np.array([px, py])
+
+        index = int(np.argmin(
+            np.hypot(path_xy[:, 0] - end[0], path_xy[:, 1] - end[1])
+        ))
+
+        trajectory = self.node.make_local_trajectory(path_xy, index)
+
+        # The detour starts parallel to the path, so the car must too.
+        if not trajectory or abs(normalize_angle(
+            heading + yaw - trajectory[0]['theta']
+        )) > 0.25:
+            return False
+
+        return self.make_detour(trajectory, world, end) is not None
+
+    def plan(self, path_xy):
+
+        """Shortest safe reverse arc as (steering, distance), or None."""
+
+        for d in np.arange(self.min_distance, self.max_distance + 1e-6, 0.1):
+
+            for fraction in self.STEERING_FRACTIONS:
+
+                delta = fraction * self.params['max_steering_angle']
+
+                if (
+                    self.arc_is_clear(delta, d + 0.10)
+                    and self.forward_possible_from(delta, d, path_xy)
+                ):
+                    return float(delta), float(d)
+
+        return None
+
+    # ---------------- drive past after reversing ----------------
+
+    def commit_detour(self, trajectory):
+
+        """Freeze one detour in odom, so it does not restart each cycle."""
+
+        px, py, heading, _ = self.node.current_state
+        c, s = np.cos(heading), np.sin(heading)
+        world = (
+            self.all_obstacles() @ np.array([[c, s], [-s, c]])
+            + np.array([px, py])
+        )
+
+        result = self.make_detour(trajectory, world, (px, py))
+
+        if result is None:
+            return False
+
+        self.detour, self.pass_point = result
+        return True
+
+    def follow_detour(self, goal_xy):
+
+        x, y = self.node.current_state[:2]
+
+        index = int(np.argmin(
+            [np.hypot(p['x'] - x, p['y'] - y) for p in self.detour]
+        ))
+
+        if index >= self.pass_point:
+            self.reset()
+            return False   # obstacle passed, normal driving resumes
+
+        remaining = self.detour[index:]
+        obs = self.node.obstacles_base
+
+        too_close = np.any(
+            (obs[:, 0] < self.params['emergency_stop_distance'])
+            & (np.abs(obs[:, 1]) < self.params['vehicle_half_width'])
+        )
+
+        speed = self.node.safety.compute_speed(
+            remaining, 0, self.node.obstacles_in_world(),
+            self.params['max_velocity'],
+            distance_2d(goal_xy, (x, y))
+        )
+
+        solution = None
+
+        if not too_close and speed > 0.02:
+            solution = self.node.mpc.compute_control(
+                self.node.current_state, remaining, speed
+            )
+
+        if not self.node.validate_solution(solution):
+            self.node.publish_stop("Detour no longer safe")
+            self.reset()
+            return True
+
+        v_pred = solution['v']
+        velocity = float(np.clip(
+            v_pred[1] if len(v_pred) > 1 else v_pred[0], 0.0, speed
+        ))
+
+        cmd = Twist()
+        cmd.linear.x = velocity
+        cmd.angular.z = float(np.clip(
+            velocity * np.tan(solution['delta'][0])
+            / self.params['wheelbase'],
+            -1.0, 1.0
+        ))
+        self.node.cmd_pub.publish(cmd)
+        return True
+
+    # ---------------- 6. direction switching ----------------
+
+    def switch(self, state):
+
+        self.state = state
+        self.state_since = time.monotonic()
+        self.logger.info(f"Reverse state: {state}")
+
+    def standing_still(self):
+
+        return (
+            time.monotonic() - self.state_since >= self.pause_time
+            and abs(self.node.signed_velocity) < 0.05
+        )
+
+    def update(self, path_xy, trajectory):
+
+        """
+        Returns True when the reverse logic owns this control cycle
+        (it has already published), False to run the forward code.
+        """
+
+        now = time.monotonic()
+
+        # The loop returned early for a while (stale sensor, no path,
+        # goal reached): drop the old manoeuvre and re-plan.
+        if self.last_tick is not None and now - self.last_tick > 0.5:
+            self.reset()
+
+        self.last_tick = now
+
+        position = self.node.current_state[:2].copy()
+
+        # Allow new attempts once the car has really moved on.
+        if (
+            self.state == 'IDLE'
+            and self.first_reverse_position is not None
+            and distance_2d(position, self.first_reverse_position) > 1.5
+        ):
+            self.attempts = 0
+            self.first_reverse_position = None
+
+        if self.state == 'PASSING':
+            return self.follow_detour(path_xy[-1])
+
+        # ---------------- 2. reverse decision ----------------
+
+        if self.state == 'IDLE':
+
+            if not self.forward_blocked(trajectory):
+                self.blocked_since = None
+                return False   # drive or steer around as before
+
+            if self.blocked_since is None:
+                self.blocked_since = now
+
+            # Wait first: the obstacle may move away by itself.
+            if now - self.blocked_since < self.blocked_time:
+                return False   # the existing code stops the car
+
+            if self.attempts >= self.max_attempts:
+                self.logger.error(
+                    "Reverse attempt limit reached. Staying stopped.",
+                    throttle_duration_sec=2.0
+                )
+                return False
+
+            self.switch('STOP_BEFORE')
+
+        if self.state == 'STOP_BEFORE':
+
+            self.node.publish_stop("Stopping before reverse")
+
+            if not self.standing_still():
+                return True
+
+            if not self.forward_blocked(trajectory):
+                self.reset()
+                return True
+
+            result = self.plan(path_xy)
+
+            if result is None:
+                self.logger.warning(
+                    "No safe reverse path (rear blocked or not visible).",
+                    throttle_duration_sec=2.0
+                )
+                return True
+
+            self.delta, self.distance = result
+            self.travelled = 0.0
+            self.last_position = position
+            self.attempts += 1
+
+            if self.first_reverse_position is None:
+                self.first_reverse_position = position
+
+            self.switch('REVERSING')
+            return True
+
+        # ---------------- 5. reverse motion control ----------------
+
+        if self.state == 'REVERSING':
+
+            self.travelled += distance_2d(position, self.last_position)
+            self.last_position = position
+
+            remaining = self.distance - self.travelled
+
+            timeout = 2.0 * self.distance / self.speed + 2.0
+
+            if remaining <= 0.02 or now - self.state_since > timeout:
+                self.node.publish_stop("Reverse finished")
+                self.switch('STOP_AFTER')
+                return True
+
+            # Checked every cycle, with room to stop.
+            if not self.arc_is_clear(self.delta, remaining + 0.10):
+                self.node.publish_stop("Obstacle behind while reversing")
+                self.switch('STOP_AFTER')
+                return True
+
+            # Ramp up from rest and slow down near the end.
+            velocity = -min(
+                self.speed,
+                self.params['max_acceleration']
+                * (now - self.state_since + self.params['dt']),
+                max(0.08, np.sqrt(
+                    self.params['max_acceleration'] * remaining
+                ))
+            )
+
+            cmd = Twist()
+            cmd.linear.x = float(velocity)
+            cmd.angular.z = float(np.clip(
+                velocity * np.tan(self.delta) / self.params['wheelbase'],
+                -1.0, 1.0
+            ))
+            self.node.cmd_pub.publish(cmd)
+            return True
+
+        # STOP_AFTER: rest, then give control back to forward driving.
+        self.node.publish_stop("Stopping after reverse")
+
+        if self.standing_still():
+            self.node.mpc.initialized = False   # fresh MPC initial guess
+            self.reset()
+
+            if self.commit_detour(trajectory):
+                self.last_tick = now
+                self.switch('PASSING')
+
+        return True
+
+
+
+
 
 # ================================================================
 # MAIN LOCAL PLANNER NODE
@@ -655,7 +1150,19 @@ class LocalPlannerNode(Node):
                 ('topics.cmd_vel', '/cmd_vel')
             ]
         )
-
+        # Reverse motion parameters
+        self.declare_parameters(
+            namespace='',
+            parameters=[
+                ('reverse.speed', 0.25),
+                ('reverse.blocked_time', 2.0),
+                ('reverse.pause_time', 1.0),
+                ('reverse.min_distance', 0.3),
+                ('reverse.max_distance', 1.8),
+                ('reverse.max_attempts', 3),
+                ('reverse.rear_overhang', 0.20)
+            ]
+        )
         def get(name):
             return self.get_parameter(name).value
 
@@ -763,6 +1270,12 @@ class LocalPlannerNode(Node):
 
         self.safety = SafetyController(self, self.params)
 
+        self.rear_obstacles_base = None
+
+        self.signed_velocity = 0.0
+
+        self.reverse = ReversePlanner(self, self.params)
+
         self.timer = self.create_timer(self.dt, self.control_loop)
 
         self.get_logger().info("MPC Local Planner initialized.")
@@ -810,6 +1323,8 @@ class LocalPlannerNode(Node):
         yaw = quaternion_to_yaw(q)
 
         velocity = msg.twist.twist.linear.x
+        # Keeps the sign, so motion in either direction is detected.
+        self.signed_velocity = float(msg.twist.twist.linear.x)
 
         self.current_state = np.array([
             p.x,
@@ -892,6 +1407,9 @@ class LocalPlannerNode(Node):
 
         self.last_scan_time = time.monotonic()
 
+        # Unknown until this scan proves the rear is visible.
+        self.rear_obstacles_base = None
+
         try:
 
             if not msg.header.frame_id:
@@ -944,6 +1462,8 @@ class LocalPlannerNode(Node):
 
             xyz_base = (rotation @ xyz.T).T + translation
 
+            self.update_rear_obstacles(xyz_base)
+
             # Retain obstacles within useful vehicle height.
             height_mask = (
                 (xyz_base[:, 2] >= 0.22)
@@ -980,6 +1500,35 @@ class LocalPlannerNode(Node):
                 f"LiDAR transformation failed: {e}",
                 throttle_duration_sec=2.0
             )
+
+    def update_rear_obstacles(self, xyz_base):
+
+        rear_edge = self.reverse.rear_overhang
+
+        # Returns from behind (any height) show the sensor can see there.
+        if np.count_nonzero(xyz_base[:, 0] < -rear_edge) < 10:
+            return
+
+        x, y, z = xyz_base[:, 0], xyz_base[:, 1], xyz_base[:, 2]
+
+        own_body = (
+            (x > -rear_edge) & (x <= 0.20)
+            & (np.abs(y) < self.params['vehicle_half_width'])
+        )
+
+        mask = (
+            (z >= 0.22) & (z <= 1.80)
+            & (x <= 0.20) & (x > -self.params['obstacle_lookahead'])
+            & (np.abs(y) < self.params['obstacle_lookahead'])
+            & ~own_body
+        )
+
+        cells = np.unique(
+            np.round(xyz_base[mask][:, :2] / 0.10).astype(np.int32), axis=0
+        )
+
+        self.rear_obstacles_base = cells.astype(float) * 0.10
+
 
     def obstacles_in_world(self):
 
@@ -1217,6 +1766,15 @@ class LocalPlannerNode(Node):
                     })
 
                 local_trajectory = adjusted
+
+            # ----------------------------------------------------
+            # 6b. REVERSE MANOEUVRE (only when forward is blocked)
+            # ----------------------------------------------------
+
+            if self.reverse.update(path_xy, local_trajectory):
+                return
+
+
             # ----------------------------------------------------
             # 7. IMMEDIATE OBSTACLE STOP
             # ----------------------------------------------------
