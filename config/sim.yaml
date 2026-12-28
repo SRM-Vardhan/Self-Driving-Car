@@ -1,0 +1,49 @@
+ekf_node:
+  ros__parameters:
+    use_sim_time: true
+    wheel_radius: 0.06
+    rear_axle_to_base_x: 0.25
+    left_wheel_joint: "left_rear_wheel_joint"
+    right_wheel_joint: "right_rear_wheel_joint"
+    imu_topic: "/imu"
+    gps_topic: "/gps/fix"
+    joint_states_topic: "/joint_states"
+    cmd_vel_topic: "/cmd_vel"
+    odom_topic: "/ekf/odom"
+    odom_frame: "odom"
+    base_frame: "base_link"
+    publish_tf: true
+    planar_mode: true
+    use_gps_position: false
+    gps_lever_arm: [-0.12, 0.0, 0.114]
+    imu_cal_samples: 25
+    init_gyro_bias_std: 0.001
+    wheel_vx_sigma: 0.05
+    wheel_vy_sigma: 0.15
+    wheel_vz_sigma: 0.15
+
+global_planner:
+  ros__parameters:
+    use_sim_time: true
+    use_tf_pose: true
+    map_frame: "map"
+    base_frame: "base_link"
+    odom_topic: "/odom"
+    inflation_radius: 0.30
+
+local_planner_node:
+  ros__parameters:
+    use_sim_time: true
+    vehicle:
+      wheelbase: 0.50
+      half_width: 0.22
+      max_velocity: 0.8
+      max_acceleration: 0.5
+    safety:
+      min_clearance: 0.08
+    goal:
+      position_tolerance: 0.30
+    lane:
+      max_offset: 1.0
+    topics:
+      odom: "/ekf/odom"
