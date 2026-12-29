@@ -37,7 +37,7 @@ Optional monitoring:
 
 Current defaults come from the simulation URDF. Measure the physical chassis and update before driving on the floor:
 - `ekf_node.wheel_radius`: 0.06 m (loaded rear tire radius)
-- `ekf_node.rear_axle_to_base_x`: 0.25 m (distance from rear-axle midpoint forward to `base_link`)
+- `ekf_node.rear_axle_to_base_x`: 0.0 m (distance from rear-axle midpoint forward to `base_link`)
 - `ekf_node.left_wheel_joint` / `right_wheel_joint`: `left_rear_wheel_joint` / `right_rear_wheel_joint` (must match `/joint_states` names)
 - `ekf_node.gps_lever_arm`: `[-0.12, 0.0, 0.114]` (needed only when `use_gps_position: true` outdoors)
 - `local_planner_node.vehicle.wheelbase`: 0.50 m
