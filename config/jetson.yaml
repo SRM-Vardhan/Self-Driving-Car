@@ -47,3 +47,135 @@ local_planner_node:
       max_offset: 1.0
     topics:
       odom: "/ekf/odom"
+
+skid_steer_driver:
+  ros__parameters:
+    use_sim_time: false
+    dry_run: true                  # Flip to false ONLY after verifying pins & elevating wheels
+    track_width: 0.36              # Measure real left-to-right wheel center distance [m]
+    skid_slip_factor: 1.2          # Increase if car under-turns on floor; decrease if it over-turns
+    max_wheel_speed_mps: 0.6       # Physical wheel speed at 100% duty [m/s]
+    max_duty: 0.60                 # Safety cap during initial testing
+    min_duty: 0.0
+    speed_deadband_mps: 0.01
+    max_duty_rate: 2.0             # Max duty/sec ramp (protects LiFePO4 BMS & buck rails)
+    cmd_timeout_sec: 0.4
+    control_rate_hz: 50.0
+    pwm_freq_hz: 1000.0            # Keep <= 1 kHz for BTS7960 R_EN/L_EN PWM mode
+    left_invert: false
+    right_invert: false
+    gpio_chip: "/dev/gpiochip0"
+    left_pwm_chip: ""              # e.g. "/sys/class/pwm/pwmchip0" from `ls -l /sys/class/pwm/`
+    left_pwm_channel: 0
+    right_pwm_chip: ""             # e.g. "/sys/class/pwm/pwmchip1"
+    right_pwm_channel: 0
+    left_rpwm_line: -1             # From `gpioinfo`
+    left_lpwm_line: -1
+    right_rpwm_line: -1
+    right_lpwm_line: -1
+
+wheel_encoder:
+  ros__parameters:
+    use_sim_time: false
+    dry_run: true                  # Flip to false after wiring 3.3V-safe encoder A/B lines
+    gpio_chip: "/dev/gpiochip0"
+    left_a_line: -1
+    left_b_line: -1
+    right_a_line: -1
+    right_b_line: -1
+    use_pullup: false
+    ticks_per_rev: 400.0           # PPR * gear_ratio * 4 (full wheel revolution)
+    left_wheel_joint: "left_rear_wheel_joint"
+    right_wheel_joint: "right_rear_wheel_joint"
+    left_invert: false
+    right_invert: false
+    publish_rate_hz: 50.0
+    joint_states_topic: "/joint_states"
+
+skid_steer_driver:
+  ros__parameters:
+    use_sim_time: false
+    dry_run: true                  # Flip to false ONLY after verifying pins & elevating wheels
+    track_width: 0.36              # Measure real left-to-right wheel center distance [m]
+    skid_slip_factor: 1.2          # Increase if car under-turns on floor; decrease if it over-turns
+    max_wheel_speed_mps: 0.6       # Physical wheel speed at 100% duty [m/s]
+    max_duty: 0.60                 # Safety cap during initial testing
+    min_duty: 0.0
+    speed_deadband_mps: 0.01
+    max_duty_rate: 2.0             # Max duty/sec ramp (protects LiFePO4 BMS & buck rails)
+    cmd_timeout_sec: 0.4
+    control_rate_hz: 50.0
+    pwm_freq_hz: 1000.0            # Keep <= 1 kHz for BTS7960 R_EN/L_EN PWM mode
+    left_invert: false
+    right_invert: false
+    gpio_chip: "/dev/gpiochip0"
+    left_pwm_chip: ""              # e.g. "/sys/class/pwm/pwmchip0" from `ls -l /sys/class/pwm/`
+    left_pwm_channel: 0
+    right_pwm_chip: ""             # e.g. "/sys/class/pwm/pwmchip1"
+    right_pwm_channel: 0
+    left_rpwm_line: -1             # From `gpioinfo`
+    left_lpwm_line: -1
+    right_rpwm_line: -1
+    right_lpwm_line: -1
+
+wheel_encoder:
+  ros__parameters:
+    use_sim_time: false
+    dry_run: true                  # Flip to false after wiring 3.3V-safe encoder A/B lines
+    gpio_chip: "/dev/gpiochip0"
+    left_a_line: -1
+    left_b_line: -1
+    right_a_line: -1
+    right_b_line: -1
+    use_pullup: false
+    ticks_per_rev: 400.0           # PPR * gear_ratio * 4 (full wheel revolution)
+    left_wheel_joint: "left_rear_wheel_joint"
+    right_wheel_joint: "right_rear_wheel_joint"
+    left_invert: false
+    right_invert: false
+    publish_rate_hz: 50.0
+    joint_states_topic: "/joint_states"
+
+skid_steer_driver:
+  ros__parameters:
+    use_sim_time: false
+    dry_run: true                  # Flip to false ONLY after verifying pins & elevating wheels
+    track_width: 0.36              # Measure real left-to-right wheel center distance [m]
+    skid_slip_factor: 1.2          # Increase if car under-turns on floor; decrease if it over-turns
+    max_wheel_speed_mps: 0.6       # Physical wheel speed at 100% duty [m/s]
+    max_duty: 0.60                 # Safety cap during initial testing
+    min_duty: 0.0
+    speed_deadband_mps: 0.01
+    max_duty_rate: 2.0             # Max duty/sec ramp (protects LiFePO4 BMS & buck rails)
+    cmd_timeout_sec: 0.4
+    control_rate_hz: 50.0
+    pwm_freq_hz: 1000.0            # Keep <= 1 kHz for BTS7960 R_EN/L_EN PWM mode
+    left_invert: false
+    right_invert: false
+    gpio_chip: "/dev/gpiochip0"
+    left_pwm_chip: ""              # e.g. "/sys/class/pwm/pwmchip0" from `ls -l /sys/class/pwm/`
+    left_pwm_channel: 0
+    right_pwm_chip: ""             # e.g. "/sys/class/pwm/pwmchip1"
+    right_pwm_channel: 0
+    left_rpwm_line: -1             # From `gpioinfo`
+    left_lpwm_line: -1
+    right_rpwm_line: -1
+    right_lpwm_line: -1
+
+wheel_encoder:
+  ros__parameters:
+    use_sim_time: false
+    dry_run: true                  # Flip to false after wiring 3.3V-safe encoder A/B lines
+    gpio_chip: "/dev/gpiochip0"
+    left_a_line: -1
+    left_b_line: -1
+    right_a_line: -1
+    right_b_line: -1
+    use_pullup: false
+    ticks_per_rev: 400.0           # PPR * gear_ratio * 4 (full wheel revolution)
+    left_wheel_joint: "left_rear_wheel_joint"
+    right_wheel_joint: "right_rear_wheel_joint"
+    left_invert: false
+    right_invert: false
+    publish_rate_hz: 50.0
+    joint_states_topic: "/joint_states"
