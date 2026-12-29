@@ -53,3 +53,32 @@ Current defaults come from the simulation URDF. Measure the physical chassis and
 
 ## 6. Updating Code Later
 Built with `--symlink-install`, so Python (`.py`) edits pulled via `git pull` take effect on the next node restart without rebuilding. Only re-run `colcon build --symlink-install` if new files, `setup.py`, or `package.xml` change. Do not remove `ros2_ws/src/my_car_description/COLCON_IGNORE` on the Jetson.
+
+## 7. Direct Jetson Actuation (`my_car_actuation`, Skid-Steer, Dual IBT-2)
+
+No MCU (Pi/Arduino/STM32) is used. Both nodes default to `dry_run: true` in `config/jetson.yaml` until real pin numbers are verified.
+
+Launch commands (one terminal per node):
+
+    ros2 run my_car_actuation skid_steer_driver --ros-args --params-file ~/Desktop/Self-Driving-Car/config/jetson.yaml
+    ros2 run my_car_actuation wheel_encoder --ros-args --params-file ~/Desktop/Self-Driving-Car/config/jetson.yaml
+
+### J12 40-Pin Wiring Summary (3.3 V Logic ONLY — Not 5 V Tolerant)
+- **Livox Mid-360 LiDAR:** RJ45 Ethernet (static IP matching subnet) + 12 V (Buck 2).
+- **Camera:** USB 3.2 Type-A (or MIPI CSI slot).
+- **Jetson Power (`J16`):** 19 V regulated (Buck 1).
+- **MPU6500 IMU (I2C, 3.3 V):** VCC=Pin 1, SDA=Pin 3, SCL=Pin 5, GND=Pin 6 (AD0->GND for `0x68`). Publish **either** MPU6500 **or** Livox internal IMU to `/imu`, never both.
+- **u-blox NEO-6M GPS (UART1):** VCC=Pin 4 (5 V only if onboard 3.3 V reg), RX<-Pin 8 (TXD), TX->Pin 10 (RXD, verify <=3.3 V), GND=Pin 9.
+- **Left Encoder (<=3.3 V A/B):** A=Pin 16, B=Pin 18, GND=Pin 20. (Use resistor divider if 5 V.)
+- **Right Encoder (<=3.3 V A/B):** A=Pin 22, B=Pin 13, GND=Pin 14. (Use resistor divider if 5 V.)
+- **Left IBT-2 (`en_pwm`, via 3.3 V->5 V level shifter):** RPWM=Pin 29, LPWM=Pin 31, R_EN+L_EN tied=Pin 32 (HW PWM, 1 kHz), GND=Pin 30, logic VCC=5 V (Buck 3).
+- **Right IBT-2 (`en_pwm`, via 3.3 V->5 V level shifter):** R_EN+L_EN tied=Pin 33 (HW PWM, 1 kHz), RPWM=Pin 35, LPWM=Pin 37, GND=Pin 34, logic VCC=5 V (Buck 3).
+- **Common Star GND:** Tie battery negative (post-fuse/E-stop), all buck OUT-, Jetson GND (Pins 25/39), shifter GND, IBT-2 logic GND, and encoder GND together.
+- **Level shifter:** `2x 74AHCT125` or `1x 74HCT244` (VCC=5 V Buck 3, `/OE`->GND). Do not use passive I2C shifters for PWM.
+
+### Before Flipping `dry_run: false`
+1. Enable HW PWM on Pins 32 & 33 in `sudo /opt/nvidia/jetson-io/jetson-io.py` (leave `SPI1` and `I2S0` disabled), then reboot.
+2. Run `ls -l /sys/class/pwm/` and `gpioinfo gpiochip0`, then fill `left_pwm_chip`/`right_pwm_chip`, `*_line` offsets, `track_width`, `ticks_per_rev`, and `max_wheel_speed_mps` in `config/jetson.yaml`.
+3. Keep `ekf_node.rear_axle_to_base_x: 0.0` (skid-steer pivot is chassis center, not rear axle) and keep `pwm_freq_hz: 1000.0` for BTS7960 `R_EN`/`L_EN` PWM mode.
+4. Keep drive wheels elevated off the ground while testing direction (`left_invert`/`right_invert`) and confirming 1 full forward wheel rotation logs `+6.28 rad` with zero missed quadrature jumps.
+5. Watch `jtop` and LiFePO4 fuse/E-stop during first floor tests.
