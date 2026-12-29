@@ -1,0 +1,98 @@
+ekf_node:
+  ros__parameters:
+    use_sim_time: false
+    # --- Confirm these 5 physical values on the real car before driving ---
+    wheel_radius: 0.06
+    rear_axle_to_base_x: 0.25
+    left_wheel_joint: "left_rear_wheel_joint"
+    right_wheel_joint: "right_rear_wheel_joint"
+    gps_lever_arm: [-0.12, 0.0, 0.114]
+
+    # --- Topics & frames ---
+    imu_topic: "/imu"
+    gps_topic: "/gps/fix"
+    joint_states_topic: "/joint_states"
+    cmd_vel_topic: "/cmd_vel"
+    odom_topic: "/ekf/odom"
+    odom_frame: "odom"
+    base_frame: "base_link"
+    publish_tf: true
+    planar_mode: true
+
+    # --- GPS off indoors; enable outdoors only after checking fix & covariance ---
+    use_gps_position: false
+    gps_gain: 0.01
+    gps_max_variance_m2: 9.0
+    allow_unknown_gps_cov: false
+    gps_max_jump_m: 5.0
+
+    # --- Guards & tuning (verified in sim) ---
+    max_wheel_step_m: 0.50
+    max_wheel_diff_m: 0.30
+    max_wheel_speed_mps: 5.0
+    zupt_hold_sec: 0.30
+    imu_cal_samples: 25
+    init_gyro_bias_std: 0.001
+    wheel_vx_sigma: 0.05
+    wheel_vy_sigma: 0.15
+    wheel_vz_sigma: 0.15
+
+global_planner:
+  ros__parameters:
+    use_sim_time: false
+    map_topic: "/map"
+    goal_topic: "/target_waypoint"
+    odom_topic: "/ekf/odom"
+    path_topic: "/global_path"
+    map_frame: "map"
+    odom_to_map_x: 0.0
+    odom_to_map_y: 0.0
+    odom_to_map_yaw: 0.0
+    occupied_threshold: 50
+    allow_unknown: false
+    inflation_radius: 0.30
+    endpoint_snap_distance: 0.10
+    max_search_expansions: 250000
+    replan_distance: 0.50
+    replan_min_interval: 1.0
+    path_republish_rate: 1.0
+
+local_planner_node:
+  ros__parameters:
+    use_sim_time: false
+    mpc:
+      horizon: 10
+      dt: 0.1
+    vehicle:
+      wheelbase: 0.50          # confirm axle-to-axle distance [m]
+      max_velocity: 0.40       # conservative cap for first hardware runs [m/s]
+      max_acceleration: 0.30
+      max_steering_angle: 30.0 # confirm physical steering lock [deg]
+      half_width: 0.22         # confirm half of widest chassis point [m]
+    frames:
+      base_link: "base_link"
+    safety:
+      min_clearance: 0.08
+      emergency_stop_distance: 0.32
+      obstacle_lookahead: 2.0
+      max_avoidance_offset: 1.0
+      friction_coefficient: 0.6
+    lane:
+      max_offset: 1.0
+    goal:
+      position_tolerance: 0.30
+      reset_distance: 0.50
+    topics:
+      path: "/global_path"
+      odom: "/ekf/odom"
+      scan: "/scan"
+      lane_offset: "/lane_offset"
+      cmd_vel: "/cmd_vel"
+    reverse:
+      speed: 0.15              # conservative reverse speed once enabled [m/s]
+      blocked_time: 2.0
+      pause_time: 1.0
+      min_distance: 0.3
+      max_distance: 0.8        # capped down from 1.8 m for indoor testing
+      max_attempts: 0          # 0 = disabled during initial bring-up
+      rear_overhang: 0.20      # measure actual rear bumper overhang [m]
