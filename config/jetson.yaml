@@ -1,7 +1,7 @@
 ekf_node:
   ros__parameters:
     use_sim_time: false
-    wheel_radius: 0.06
+    wheel_radius: 0.05207
     rear_axle_to_base_x: 0.0
     left_wheel_joint: "left_rear_wheel_joint"
     right_wheel_joint: "right_rear_wheel_joint"
@@ -15,7 +15,7 @@ ekf_node:
     publish_tf: true
     planar_mode: true
     use_gps_position: false
-    gps_lever_arm: [-0.12, 0.0, 0.114]
+    gps_lever_arm: [0.0, 0.0, 0.193]
     imu_cal_samples: 25
     init_gyro_bias_std: 0.001
     wheel_vx_sigma: 0.05
@@ -29,14 +29,14 @@ global_planner:
     map_frame: "map"
     base_frame: "base_link"
     odom_topic: "/odom"
-    inflation_radius: 0.30
+    inflation_radius: 0.39
 
 local_planner_node:
   ros__parameters:
     use_sim_time: false
     vehicle:
-      wheelbase: 0.50
-      half_width: 0.22
+      wheelbase: 0.277
+      half_width: 0.305
       max_velocity: 0.3
       max_acceleration: 0.3
     safety:
@@ -52,7 +52,7 @@ skid_steer_driver:
   ros__parameters:
     use_sim_time: false
     dry_run: true                  # Flip to false ONLY after verifying pins & elevating wheels
-    track_width: 0.36              # Measure real left-to-right wheel center distance [m]
+    track_width: 0.559              # Measure real left-to-right wheel center distance [m]
     skid_slip_factor: 1.2          # Increase if car under-turns on floor; decrease if it over-turns
     max_wheel_speed_mps: 0.6       # Physical wheel speed at 100% duty [m/s]
     max_duty: 0.60                 # Safety cap during initial testing
@@ -83,8 +83,8 @@ wheel_encoder:
     left_b_line: -1
     right_a_line: -1
     right_b_line: -1
-    use_pullup: false
-    ticks_per_rev: 400.0           # PPR * gear_ratio * 4 (full wheel revolution)
+    use_pullup: true
+    ticks_per_rev: 4000.0           # PPR * gear_ratio * 4 (full wheel revolution)
     left_wheel_joint: "left_rear_wheel_joint"
     right_wheel_joint: "right_rear_wheel_joint"
     left_invert: false
@@ -96,13 +96,13 @@ skid_steer_driver:
   ros__parameters:
     use_sim_time: false
     dry_run: true                  # Flip to false ONLY after verifying pins & elevating wheels
-    track_width: 0.36              # Measure real left-to-right wheel center distance [m]
+    track_width: 0.5588              # Measure real left-to-right wheel center distance [m]
     skid_slip_factor: 1.2          # Increase if car under-turns on floor; decrease if it over-turns
-    max_wheel_speed_mps: 0.6       # Physical wheel speed at 100% duty [m/s]
-    max_duty: 0.60                 # Safety cap during initial testing
+    max_wheel_speed_mps: 3.27       # Physical wheel speed at 100% duty [m/s]
+    max_duty: 0.25                 # Safety cap during initial testing
     min_duty: 0.0
     speed_deadband_mps: 0.01
-    max_duty_rate: 2.0             # Max duty/sec ramp (protects LiFePO4 BMS & buck rails)
+    max_duty_rate: 0.5             # Max duty/sec ramp (protects LiFePO4 BMS & buck rails)
     cmd_timeout_sec: 0.4
     control_rate_hz: 50.0
     pwm_freq_hz: 1000.0            # Keep <= 1 kHz for BTS7960 R_EN/L_EN PWM mode
@@ -128,7 +128,7 @@ wheel_encoder:
     right_a_line: -1
     right_b_line: -1
     use_pullup: false
-    ticks_per_rev: 400.0           # PPR * gear_ratio * 4 (full wheel revolution)
+    ticks_per_rev: 4000.0           # PPR * gear_ratio * 4 (full wheel revolution)
     left_wheel_joint: "left_rear_wheel_joint"
     right_wheel_joint: "right_rear_wheel_joint"
     left_invert: false
@@ -140,7 +140,7 @@ skid_steer_driver:
   ros__parameters:
     use_sim_time: false
     dry_run: true                  # Flip to false ONLY after verifying pins & elevating wheels
-    track_width: 0.36              # Measure real left-to-right wheel center distance [m]
+    track_width: 0.5588              # Measure real left-to-right wheel center distance [m]
     skid_slip_factor: 1.2          # Increase if car under-turns on floor; decrease if it over-turns
     max_wheel_speed_mps: 0.6       # Physical wheel speed at 100% duty [m/s]
     max_duty: 0.60                 # Safety cap during initial testing
@@ -172,7 +172,7 @@ wheel_encoder:
     right_a_line: -1
     right_b_line: -1
     use_pullup: false
-    ticks_per_rev: 400.0           # PPR * gear_ratio * 4 (full wheel revolution)
+    ticks_per_rev: 4000.0           # PPR * gear_ratio * 4 (full wheel revolution)
     left_wheel_joint: "left_rear_wheel_joint"
     right_wheel_joint: "right_rear_wheel_joint"
     left_invert: false

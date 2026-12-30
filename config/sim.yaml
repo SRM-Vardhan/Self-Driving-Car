@@ -1,8 +1,8 @@
 ekf_node:
   ros__parameters:
     use_sim_time: true
-    wheel_radius: 0.06
-    rear_axle_to_base_x: 0.25
+    wheel_radius: 0.05207
+    rear_axle_to_base_x: 0.0
     left_wheel_joint: "left_rear_wheel_joint"
     right_wheel_joint: "right_rear_wheel_joint"
     imu_topic: "/imu"
@@ -15,7 +15,7 @@ ekf_node:
     publish_tf: true
     planar_mode: true
     use_gps_position: false
-    gps_lever_arm: [-0.12, 0.0, 0.114]
+    gps_lever_arm: [0.0, 0.0, 0.193]
     imu_cal_samples: 25
     init_gyro_bias_std: 0.001
     wheel_vx_sigma: 0.05
@@ -29,14 +29,14 @@ global_planner:
     map_frame: "map"
     base_frame: "base_link"
     odom_topic: "/odom"
-    inflation_radius: 0.30
+    inflation_radius: 0.39
 
 local_planner_node:
   ros__parameters:
     use_sim_time: true
     vehicle:
-      wheelbase: 0.50
-      half_width: 0.22
+      wheelbase: 0.277
+      half_width: 0.305
       max_velocity: 0.8
       max_acceleration: 0.5
     safety:
