@@ -1,42 +1,73 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="my_car">
 
-    <xacro:property name="wheel_offset_y" value="0.18"/> 
-    <xacro:property name="wheel_offset_x" value="0.25"/>
-    <xacro:property name="wheel_radius" value="0.06"/>
-    <xacro:property name="wheel_width" value="0.04"/>
-    <xacro:property name="wheel_drop" value="0.05"/> 
+    <!-- ==================== REAL CHASSIS DIMENSIONS (1 in = 0.0254 m) ==================== -->
+    <!-- Rectangular box (ground floor only): 18 in (L) x 17 in (B) x 7.5 in (H) -->
+    <xacro:property name="base_length" value="0.4572"/>       <!-- 18.0 in -->
+    <xacro:property name="base_width" value="0.4318"/>        <!-- 17.0 in (without tyres) -->
+    <xacro:property name="base_height" value="0.1905"/>       <!-- 7.5 in -->
+    <xacro:property name="floor_thickness" value="0.005"/>    <!-- Visual floor plate thickness -->
+    <xacro:property name="roof_thickness" value="0.005"/>     <!-- Visual roof trim thickness -->
 
-    <xacro:property name="base_width" value="0.25"/>
-    <xacro:property name="base_length" value="0.69"/>
-    <xacro:property name="base_thickness" value="0.02"/>
+    <!-- Overall envelope with tyres: 24 in (B) x 10.1 in (H) -->
+    <xacro:property name="total_width" value="0.6096"/>       <!-- 24.0 in -->
+    <xacro:property name="total_height" value="0.25654"/>     <!-- 10.1 in -->
+    <xacro:property name="ground_clearance" value="${total_height - base_height}"/> <!-- 0.06604 m (2.6 in) -->
 
-    <xacro:property name="stack_length" value="0.30"/> 
-    <xacro:property name="stack_width" value="0.20"/>
-    <xacro:property name="level_1_height" value="0.12"/>
-    <xacro:property name="level_2_height" value="0.12"/>
-    <xacro:property name="platform_thickness" value="0.01"/>
+    <!-- Wheels & spacing: 4.1 in dia, 6.8 in edge-to-edge gap -->
+    <xacro:property name="wheel_diameter" value="0.10414"/>   <!-- 4.1 in -->
+    <xacro:property name="wheel_radius" value="${wheel_diameter / 2.0}"/> <!-- 0.05207 m (2.05 in) -->
+    <xacro:property name="wheel_gap" value="0.17272"/>        <!-- 6.8 in -->
+    <xacro:property name="wheel_width" value="0.0508"/>       <!-- MEASURE: 2.0 in placeholder -->
 
-    <xacro:property name="ramp_length" value="0.20"/>
-    <xacro:property name="ramp_rise" value="${level_1_height}"/>
-    <xacro:property name="ramp_run" value="${sqrt(ramp_length*ramp_length - ramp_rise*ramp_rise)}"/>
-    <xacro:property name="ramp_angle" value="${atan2(ramp_rise, ramp_run)}"/>
+    <xacro:property name="wheelbase" value="${wheel_gap + wheel_diameter}"/> <!-- 0.27686 m (10.9 in) -->
+    <xacro:property name="wheel_offset_x" value="${wheelbase / 2.0}"/>       <!-- 0.13843 m (5.45 in) -->
+    <xacro:property name="track_width" value="${total_width - wheel_width}"/> <!-- 0.5588 m (auto-keeps 24 in outer width) -->
+    <xacro:property name="wheel_offset_y" value="${track_width / 2.0}"/>     <!-- 0.2794 m -->
 
-    <material name="white"><color rgba="1 1 1 0.8"/></material>
-    <material name="orange"><color rgba="1 0.3 0.1 1"/></material>
-    <material name="blue"><color rgba="0.2 0.2 1 1"/></material>
-    <material name="black"><color rgba="0 0 0 1"/></material>
-    <material name="grey"><color rgba="0.5 0.5 0.5 1"/></material>
-    <material name="metal"><color rgba="0.8 0.8 0.8 1"/></material>
-    <material name="red"><color rgba="1 0 0 1"/></material>
-    <material name="purple"><color rgba="1 0 1 1"/></material>
-    <material name="yellow"><color rgba="1 1 0 1"/></material>
+    <!-- Chassis center Z above ground plane (base_link at z = 0) -->
+    <xacro:property name="box_center_z" value="${ground_clearance + base_height / 2.0}"/> <!-- 0.16129 m -->
+    <xacro:property name="axle_offset_z" value="${wheel_radius - box_center_z}"/>         <!-- -0.10922 m -->
 
+    <!-- Sensors & internal electronics placeholders (# MEASURE exact housings / riser) -->
+    <xacro:property name="lidar_riser_height" value="0.05"/>  <!-- MEASURE: added riser height under Mid-360 -->
+    <xacro:property name="lidar_riser_radius" value="0.032"/>
+    <xacro:property name="lidar_height" value="0.060"/>       <!-- MEASURE: Livox Mid-360 housing height -->
+    <xacro:property name="lidar_radius" value="0.0325"/>
+    <xacro:property name="lidar_x" value="${base_length / 4.0}"/> <!-- Center of front half: +0.1143 m -->
+
+    <xacro:property name="cam_depth" value="0.018"/>          <!-- MEASURE: Luxonis OAK-D Lite depth -->
+    <xacro:property name="cam_width" value="0.091"/>          <!-- MEASURE: Luxonis OAK-D Lite width -->
+    <xacro:property name="cam_height" value="0.028"/>         <!-- MEASURE: Luxonis OAK-D Lite height -->
+
+    <xacro:property name="imu_size" value="0.030"/>
+    <xacro:property name="imu_height" value="0.010"/>
+    <xacro:property name="gps_radius" value="0.020"/>
+    <xacro:property name="gps_height" value="0.015"/>
+
+    <!-- Mass placeholders [kg] (# MEASURE real robot weight with LiFePO4 battery) -->
+    <xacro:property name="chassis_mass" value="6.0"/>
+    <xacro:property name="wheel_mass" value="1.0"/>
+
+    <!-- ==================== MATERIALS ==================== -->
+    <material name="box_shell"><color rgba="0.65 0.65 0.68 0.45"/></material>
+    <material name="dark_metal"><color rgba="0.25 0.25 0.28 1"/></material>
+    <material name="orange"><color rgba="1 0.35 0.1 1"/></material>
+    <material name="blue"><color rgba="0.15 0.35 1 1"/></material>
+    <material name="black"><color rgba="0.08 0.08 0.08 1"/></material>
+    <material name="red"><color rgba="0.95 0.1 0.1 1"/></material>
+    <material name="purple"><color rgba="0.7 0.1 0.9 1"/></material>
+    <material name="yellow"><color rgba="1 0.85 0.1 1"/></material>
+    <material name="green"><color rgba="0.1 0.75 0.25 1"/></material>
+
+    <!-- ==================== INERTIA MACROS (fixed box axes) ==================== -->
     <xacro:macro name="box_inertia" params="m l w h">
         <inertial>
             <origin xyz="0 0 0" rpy="0 0 0"/>
             <mass value="${m}"/>
-            <inertia ixx="${(m/12) * (h*h + l*l)}" ixy="0.0" ixz="0.0" iyy="${(m/12) * (w*w + l*l)}" iyz="0.0" izz="${(m/12) * (w*w + h*h)}"/>
+            <inertia ixx="${(m/12.0) * (w*w + h*h)}" ixy="0.0" ixz="0.0"
+                     iyy="${(m/12.0) * (l*l + h*h)}" iyz="0.0"
+                     izz="${(m/12.0) * (l*l + w*w)}"/>
         </inertial>
     </xacro:macro>
 
@@ -44,161 +75,216 @@
         <inertial>
             <origin xyz="0 0 0" rpy="0 0 0"/>
             <mass value="${m}"/>
-            <inertia ixx="${(m/12) * (3*r*r + h*h)}" ixy = "0" ixz = "0" iyy="${(m/12) * (3*r*r + h*h)}" iyz = "0" izz="${(m/2) * (r*r)}"/>
+            <inertia ixx="${(m/12.0) * (3*r*r + h*h)}" ixy="0.0" ixz="0.0"
+                     iyy="${(m/12.0) * (3*r*r + h*h)}" iyz="0.0"
+                     izz="${(m/2.0) * (r*r)}"/>
         </inertial>
     </xacro:macro>
 
-    <link name="base_link"></link>
+    <!-- ==================== BASE & CHASSIS BOX ==================== -->
+    <link name="base_link"/>
 
-    <joint name="supreme_base_joint" type="fixed">
+    <joint name="chassis_box_joint" type="fixed">
         <parent link="base_link"/>
-        <child link="supreme_base"/>
-        <origin xyz="0 0 ${wheel_radius + wheel_drop}"/> 
+        <child link="chassis_box"/>
+        <origin xyz="0 0 ${box_center_z}" rpy="0 0 0"/>
     </joint>
-    
-    <link name="supreme_base">
-        <visual><geometry><box size="${base_length} ${base_width} ${base_thickness}"/></geometry><material name="metal"/></visual>
-        <collision><geometry><box size="${base_length} ${base_width} ${base_thickness}"/></geometry></collision>
-        <xacro:box_inertia m="2.0" l="${base_length}" w="${base_width}" h="${base_thickness}"/>
+
+    <link name="chassis_box">
+        <visual>
+            <geometry><box size="${base_length} ${base_width} ${base_height}"/></geometry>
+            <material name="box_shell"/>
+        </visual>
+        <collision>
+            <geometry><box size="${base_length} ${base_width} ${base_height}"/></geometry>
+        </collision>
+        <xacro:box_inertia m="${chassis_mass}" l="${base_length}" w="${base_width}" h="${base_height}"/>
     </link>
 
-    <joint name="level_1_joint" type="fixed">
-        <parent link="supreme_base"/>
-        <child link="level_1"/>
-        <origin xyz="0 0 ${base_thickness/2 + level_1_height/2}"/>
+    <!-- Ground floor interior plate (visual only) -->
+    <joint name="ground_floor_plate_joint" type="fixed">
+        <parent link="chassis_box"/>
+        <child link="ground_floor_plate"/>
+        <origin xyz="0 0 ${-base_height/2.0 + floor_thickness/2.0}" rpy="0 0 0"/>
     </joint>
-    <link name="level_1">
-        <visual><geometry><box size="${stack_length} ${stack_width} ${level_1_height}"/></geometry><material name="metal"/></visual>
-        <collision><geometry><box size="${stack_length} ${stack_width} ${level_1_height}"/></geometry></collision>
-        <xacro:box_inertia m="2.0" l="${stack_length}" w="${stack_width}" h="${level_1_height}"/>
+    <link name="ground_floor_plate">
+        <visual>
+            <geometry><box size="${base_length - 0.01} ${base_width - 0.01} ${floor_thickness}"/></geometry>
+            <material name="dark_metal"/>
+        </visual>
     </link>
 
-    <joint name="front_ramp_joint" type="fixed">
-        <parent link="supreme_base"/>
-        <child link="front_ramp"/>
-        <origin xyz="${stack_length/2 + ramp_run/2} 0 ${base_thickness/2 + ramp_rise/2}" rpy="0 ${ramp_angle} 0"/>
+    <!-- Roof trim plate (visual only, orange front strip shows heading clearly) -->
+    <joint name="roof_plate_joint" type="fixed">
+        <parent link="chassis_box"/>
+        <child link="roof_plate"/>
+        <origin xyz="0 0 ${base_height/2.0 - roof_thickness/2.0}" rpy="0 0 0"/>
     </joint>
-    <link name="front_ramp">
-        <visual><geometry><box size="${ramp_length} ${stack_width} 0.02"/></geometry><material name="metal"/></visual>
-        <collision><geometry><box size="${ramp_length} ${stack_width} 0.02"/></geometry></collision>
+    <link name="roof_plate">
+        <visual>
+            <geometry><box size="${base_length} ${base_width} ${roof_thickness}"/></geometry>
+            <material name="dark_metal"/>
+        </visual>
     </link>
 
-    <joint name="rear_ramp_joint" type="fixed">
-        <parent link="supreme_base"/>
-        <child link="rear_ramp"/>
-        <origin xyz="-${stack_length/2 + ramp_run/2} 0 ${base_thickness/2 + ramp_rise/2}" rpy="0 -${ramp_angle} 0"/>
+    <joint name="front_strip_joint" type="fixed">
+        <parent link="chassis_box"/>
+        <child link="front_strip"/>
+        <origin xyz="${base_length/2.0 - 0.015} 0 ${base_height/2.0 + 0.001}" rpy="0 0 0"/>
     </joint>
-    <link name="rear_ramp">
-        <visual><geometry><box size="${ramp_length} ${stack_width} 0.02"/></geometry><material name="metal"/></visual>
-        <collision><geometry><box size="${ramp_length} ${stack_width} 0.02"/></geometry></collision>
+    <link name="front_strip">
+        <visual>
+            <geometry><box size="0.03 ${base_width - 0.02} 0.002"/></geometry>
+            <material name="orange"/>
+        </visual>
     </link>
 
-    <joint name="platform1_joint" type="fixed">
-        <parent link="level_1"/>
-        <child link="platform_1"/>
-        <origin xyz="0 0 ${level_1_height/2 + platform_thickness/2}"/>
-    </joint>
-    <link name="platform_1">
-        <visual><geometry><box size="${stack_length} ${stack_width} ${platform_thickness}"/></geometry><material name="orange"/></visual>
-    </link>
-
-    <joint name="level_2_joint" type="fixed">
-        <parent link="platform_1"/>
-        <child link="level_2"/>
-        <origin xyz="0 0 ${platform_thickness/2 + level_2_height/2}"/>
-    </joint>
-    <link name="level_2">
-        <visual><geometry><box size="${stack_length} ${stack_width} ${level_2_height}"/></geometry><material name="metal"/></visual>
-        <collision><geometry><box size="${stack_length} ${stack_width} ${level_2_height}"/></geometry></collision>
-        <xacro:box_inertia m="1.0" l="${stack_length}" w="${stack_width}" h="${level_2_height}"/>
-    </link>
-
-    <joint name="roof_joint" type="fixed">
-        <parent link="level_2"/>
-        <child link="roof"/>
-        <origin xyz="0 0 ${level_2_height/2 + platform_thickness/2}"/>
-    </joint>
-    <link name="roof">
-        <visual><geometry><box size="${stack_length} ${stack_width} ${platform_thickness}"/></geometry><material name="orange"/></visual>
-    </link>
-
-    <xacro:macro name="rear_wheel" params="name x y">
+    <!-- ==================== 4 WHEELS (SKID STEER) + ROTARY ENCODER VISUALS ==================== -->
+    <xacro:macro name="drive_wheel" params="name x y">
         <link name="${name}_wheel">
-            <visual><geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry><material name="black"/></visual>
-            <collision><geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry></collision>
-            <xacro:cylinder_inertia m="2.0" r="${wheel_radius}" h="${wheel_width}"/>
+            <visual>
+                <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+                <material name="black"/>
+            </visual>
+            <collision>
+                <geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry>
+            </collision>
+            <xacro:cylinder_inertia m="${wheel_mass}" r="${wheel_radius}" h="${wheel_width}"/>
         </link>
         <joint name="${name}_wheel_joint" type="continuous">
-            <parent link="supreme_base"/>
+            <parent link="chassis_box"/>
             <child link="${name}_wheel"/>
-            <origin xyz="${x} ${y} -${wheel_drop}" rpy="-${pi/2} 0 0"/> 
+            <origin xyz="${x} ${y} ${axle_offset_z}" rpy="-${pi/2} 0 0"/>
             <axis xyz="0 0 1"/>
-            <dynamics damping="0.5" friction="0.2"/> 
+            <dynamics damping="0.3" friction="0.1"/>
         </joint>
-    </xacro:macro>
-    <xacro:rear_wheel name="left_rear"   x="-${wheel_offset_x}" y="${wheel_offset_y}"/>
-    <xacro:rear_wheel name="right_rear"  x="-${wheel_offset_x}" y="-${wheel_offset_y}"/>
 
-    <xacro:macro name="front_wheel" params="name x y">
-        <link name="${name}_wheel">
-            <visual><geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry><material name="black"/></visual>
-            <collision><geometry><sphere radius="${wheel_radius}"/></geometry></collision>
-            <xacro:cylinder_inertia m="0.5" r="${wheel_radius}" h="${wheel_width}"/>
+        <!-- Visual-only Pro Range 3806-OPTI-1000-AB-OC encoder on inside of wheel -->
+        <joint name="${name}_encoder_joint" type="fixed">
+            <parent link="chassis_box"/>
+            <child link="${name}_encoder"/>
+            <origin xyz="${x} ${y - (1 if y > 0 else -1) * (wheel_width/2.0 + 0.019)} ${axle_offset_z}" rpy="-${pi/2} 0 0"/>
+        </joint>
+        <link name="${name}_encoder">
+            <visual>
+                <geometry><cylinder radius="0.019" length="0.035"/></geometry>
+                <material name="orange"/>
+            </visual>
         </link>
-        <joint name="${name}_wheel_joint" type="continuous">
-            <parent link="supreme_base"/>
-            <child link="${name}_wheel"/>
-            <origin xyz="${x} ${y} -${wheel_drop}" rpy="-${pi/2} 0 0"/> 
-            <axis xyz="0 0 1"/>
-            <dynamics damping="0.5" friction="0.2"/> 
-        </joint>
     </xacro:macro>
-    <xacro:front_wheel name="left_front"  x="${wheel_offset_x}"  y="${wheel_offset_y}"/>
-    <xacro:front_wheel name="right_front" x="${wheel_offset_x}"  y="-${wheel_offset_y}"/>
 
-    <joint name="lidar_joint" type="fixed">
-        <parent link="roof"/>
-        <child link="laser_frame"/>
-        <origin xyz="0 0 0.025" rpy="0 0 0"/> 
+    <xacro:drive_wheel name="left_front"  x="${wheel_offset_x}"  y="${wheel_offset_y}"/>
+    <xacro:drive_wheel name="right_front" x="${wheel_offset_x}"  y="-${wheel_offset_y}"/>
+    <xacro:drive_wheel name="left_rear"   x="-${wheel_offset_x}" y="${wheel_offset_y}"/>
+    <xacro:drive_wheel name="right_rear"  x="-${wheel_offset_x}" y="-${wheel_offset_y}"/>
+
+    <!-- ==================== INTERNAL MOTOR DRIVERS (2x IBT-2, VISUAL ONLY) ==================== -->
+    <joint name="left_ibt2_joint" type="fixed">
+        <parent link="chassis_box"/>
+        <child link="left_ibt2"/>
+        <origin xyz="-0.08 0.10 ${-base_height/2.0 + floor_thickness + 0.02}" rpy="0 0 0"/>
     </joint>
-    <link name="laser_frame">
-        <visual><geometry><cylinder radius="0.03" length="0.04"/></geometry><material name="blue"/></visual>
+    <link name="left_ibt2">
+        <visual>
+            <geometry><box size="0.05 0.05 0.04"/></geometry>
+            <material name="green"/>
+        </visual>
     </link>
 
-    <joint name="camera_joint" type="fixed">
-        <parent link="roof"/>
-        <child link="camera_link"/>
-        <origin xyz="${stack_length/2 + 0.01} 0 0.015" rpy="0 0 0"/> 
+    <joint name="right_ibt2_joint" type="fixed">
+        <parent link="chassis_box"/>
+        <child link="right_ibt2"/>
+        <origin xyz="-0.08 -0.10 ${-base_height/2.0 + floor_thickness + 0.02}" rpy="0 0 0"/>
     </joint>
-    <link name="camera_link">
-        <visual><geometry><box size="0.02 0.04 0.02"/></geometry><material name="red"/></visual>
+    <link name="right_ibt2">
+        <visual>
+            <geometry><box size="0.05 0.05 0.04"/></geometry>
+            <material name="green"/>
+        </visual>
     </link>
 
+    <!-- ==================== SENSORS ==================== -->
+    <!-- MPU6500 IMU: center of ground floor -->
     <joint name="imu_joint" type="fixed">
-        <parent link="level_2"/>
+        <parent link="chassis_box"/>
         <child link="imu_link"/>
-        <origin xyz="0 0 -0.034"/> 
+        <origin xyz="0 0 ${-base_height/2.0 + floor_thickness + imu_height/2.0}" rpy="0 0 0"/>
     </joint>
     <link name="imu_link">
-        <visual><geometry><box size="0.05 0.05 0.05"/></geometry><material name="purple"/></visual>
+        <visual>
+            <geometry><box size="${imu_size} ${imu_size} ${imu_height}"/></geometry>
+            <material name="purple"/>
+        </visual>
     </link>
 
+    <!-- u-blox NEO-6M GPS: center of roof -->
     <joint name="gps_joint" type="fixed">
-        <parent link="roof"/>
+        <parent link="chassis_box"/>
         <child link="gps_link"/>
-        <origin xyz="-0.12 0 0.015" rpy="0 0 0"/> 
+        <origin xyz="0 0 ${base_height/2.0 + gps_height/2.0}" rpy="0 0 0"/>
     </joint>
     <link name="gps_link">
-        <visual><geometry><cylinder radius="0.02" length="0.02"/></geometry><material name="yellow"/></visual>
+        <visual>
+            <geometry><cylinder radius="${gps_radius}" length="${gps_height}"/></geometry>
+            <material name="yellow"/>
+        </visual>
     </link>
 
+    <!-- LiDAR riser block: center of front half of roof -->
+    <joint name="lidar_riser_joint" type="fixed">
+        <parent link="chassis_box"/>
+        <child link="lidar_riser"/>
+        <origin xyz="${lidar_x} 0 ${base_height/2.0 + lidar_riser_height/2.0}" rpy="0 0 0"/>
+    </joint>
+    <link name="lidar_riser">
+        <visual>
+            <geometry><cylinder radius="${lidar_riser_radius}" length="${lidar_riser_height}"/></geometry>
+            <material name="dark_metal"/>
+        </visual>
+        <collision>
+            <geometry><cylinder radius="${lidar_riser_radius}" length="${lidar_riser_height}"/></geometry>
+        </collision>
+    </link>
+
+    <!-- Livox Mid-360 LiDAR: atop riser in front half of roof -->
+    <joint name="lidar_joint" type="fixed">
+        <parent link="chassis_box"/>
+        <child link="laser_frame"/>
+        <origin xyz="${lidar_x} 0 ${base_height/2.0 + lidar_riser_height + lidar_height/2.0}" rpy="0 0 0"/>
+    </joint>
+    <link name="laser_frame">
+        <visual>
+            <geometry><cylinder radius="${lidar_radius}" length="${lidar_height}"/></geometry>
+            <material name="blue"/>
+        </visual>
+    </link>
+
+    <!-- Luxonis OAK-D Lite Camera: front face, centered at upper margin -->
+    <joint name="camera_joint" type="fixed">
+        <parent link="chassis_box"/>
+        <child link="camera_link"/>
+        <origin xyz="${base_length/2.0 + cam_depth/2.0} 0 ${base_height/2.0 - cam_height/2.0}" rpy="0 0 0"/>
+    </joint>
+    <link name="camera_link">
+        <visual>
+            <geometry><box size="${cam_depth} ${cam_width} ${cam_height}"/></geometry>
+            <material name="red"/>
+        </visual>
+    </link>
+
+    <!-- ==================== GAZEBO PLUGINS (4WD SKID STEER) ==================== -->
     <gazebo>
-        <plugin name="diff_drive" filename="libgazebo_ros_diff_drive.so">
+        <plugin name="skid_steer_drive" filename="libgazebo_ros_diff_drive.so">
+            <num_wheel_pairs>2</num_wheel_pairs>
+            <left_joint>left_front_wheel_joint</left_joint>
+            <right_joint>right_front_wheel_joint</right_joint>
             <left_joint>left_rear_wheel_joint</left_joint>
             <right_joint>right_rear_wheel_joint</right_joint>
-            <wheel_separation>${2 * wheel_offset_y}</wheel_separation>
-            <wheel_diameter>${2 * wheel_radius}</wheel_diameter>
-            <max_wheel_torque>500</max_wheel_torque>
+            <wheel_separation>${track_width}</wheel_separation>
+            <wheel_separation>${track_width}</wheel_separation>
+            <wheel_diameter>${wheel_diameter}</wheel_diameter>
+            <wheel_diameter>${wheel_diameter}</wheel_diameter>
+            <max_wheel_torque>100</max_wheel_torque>
             <max_wheel_acceleration>10.0</max_wheel_acceleration>
             <odometry_frame>odom</odometry_frame>
             <robot_base_frame>base_link</robot_base_frame>
@@ -206,7 +292,7 @@
             <publish_odom_tf>false</publish_odom_tf>
             <publish_wheel_tf>false</publish_wheel_tf>
         </plugin>
-        
+
         <plugin name="gazebo_ros_joint_state_publisher" filename="libgazebo_ros_joint_state_publisher.so">
             <update_rate>50</update_rate>
             <joint_name>left_front_wheel_joint</joint_name>
@@ -216,10 +302,12 @@
         </plugin>
     </gazebo>
 
+    <!-- ==================== GAZEBO SENSORS ==================== -->
     <gazebo reference="laser_frame">
         <sensor name="lidar" type="gpu_ray">
             <always_on>true</always_on>
-            <visualize>false</visualize> <update_rate>20.0</update_rate>
+            <visualize>false</visualize>
+            <update_rate>20.0</update_rate>
             <ray>
                 <scan>
                     <horizontal>
@@ -231,7 +319,9 @@
                     <vertical>
                         <samples>16</samples>
                         <resolution>1</resolution>
-                        <min_angle>-0.349066</min_angle> <max_angle>0.349066</max_angle>  </vertical>
+                        <min_angle>-0.349066</min_angle>
+                        <max_angle>0.349066</max_angle>
+                    </vertical>
                 </scan>
                 <range>
                     <min>0.3</min>
@@ -301,45 +391,34 @@
         </sensor>
     </gazebo>
 
-    <gazebo reference="supreme_base"><material>Gazebo/Grey</material></gazebo>
-    <gazebo reference="front_ramp"><material>Gazebo/Grey</material></gazebo>
-    <gazebo reference="rear_ramp"><material>Gazebo/Grey</material></gazebo>
-    <gazebo reference="level_1"><material>Gazebo/Grey</material></gazebo>
-    <gazebo reference="level_2"><material>Gazebo/Grey</material></gazebo>
-    <gazebo reference="platform_1"><material>Gazebo/Orange</material></gazebo>
-    <gazebo reference="roof"><material>Gazebo/Orange</material></gazebo>
-    
+    <!-- ==================== GAZEBO MATERIALS & WHEEL FRICTION ==================== -->
+    <gazebo reference="chassis_box"><material>Gazebo/Grey</material></gazebo>
+    <gazebo reference="ground_floor_plate"><material>Gazebo/DarkGrey</material></gazebo>
+    <gazebo reference="roof_plate"><material>Gazebo/DarkGrey</material></gazebo>
+    <gazebo reference="front_strip"><material>Gazebo/Orange</material></gazebo>
+    <gazebo reference="lidar_riser"><material>Gazebo/DarkGrey</material></gazebo>
     <gazebo reference="laser_frame"><material>Gazebo/Blue</material></gazebo>
     <gazebo reference="camera_link"><material>Gazebo/Red</material></gazebo>
     <gazebo reference="imu_link"><material>Gazebo/Purple</material></gazebo>
     <gazebo reference="gps_link"><material>Gazebo/Yellow</material></gazebo>
+    <gazebo reference="left_ibt2"><material>Gazebo/Green</material></gazebo>
+    <gazebo reference="right_ibt2"><material>Gazebo/Green</material></gazebo>
 
+    <gazebo reference="left_front_wheel">
+        <material>Gazebo/FlatBlack</material>
+        <mu1>1.0</mu1><mu2>1.0</mu2><kp>1000000.0</kp><kd>100.0</kd>
+    </gazebo>
+    <gazebo reference="right_front_wheel">
+        <material>Gazebo/FlatBlack</material>
+        <mu1>1.0</mu1><mu2>1.0</mu2><kp>1000000.0</kp><kd>100.0</kd>
+    </gazebo>
     <gazebo reference="left_rear_wheel">
         <material>Gazebo/FlatBlack</material>
-        <mu1>1.0</mu1>
-        <mu2>1.0</mu2>
-        <kp>1000000.0</kp>
-        <kd>100.0</kd>
+        <mu1>1.0</mu1><mu2>1.0</mu2><kp>1000000.0</kp><kd>100.0</kd>
     </gazebo>
     <gazebo reference="right_rear_wheel">
         <material>Gazebo/FlatBlack</material>
-        <mu1>1.0</mu1>
-        <mu2>1.0</mu2>
-        <kp>1000000.0</kp>
-        <kd>100.0</kd>
-    </gazebo>
-    <gazebo reference="left_front_wheel">
-        <material>Gazebo/FlatBlack</material>
-        <mu1>0.01</mu1> <mu2>0.01</mu2>
-        <kp>1000000.0</kp>
-        <kd>100.0</kd>
-    </gazebo>
-
-    <gazebo reference="right_front_wheel">
-        <material>Gazebo/FlatBlack</material>
-        <mu1>0.01</mu1> <mu2>0.01</mu2>
-        <kp>1000000.0</kp>
-        <kd>100.0</kd>
+        <mu1>1.0</mu1><mu2>1.0</mu2><kp>1000000.0</kp><kd>100.0</kd>
     </gazebo>
 
 </robot>
