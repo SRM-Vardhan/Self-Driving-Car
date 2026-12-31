@@ -1,0 +1,16 @@
+pointcloud_to_laserscan_node:
+  ros__parameters:
+    use_sim_time: true
+    target_frame: "laser_frame"
+    transform_tolerance: 0.05
+    # laser_frame Z = 0.337 m above ground; roof = -0.080 m; arena walls = -0.337 to +0.663 m
+    min_height: -0.05            # ~0.29 m above floor (ignores floor, roof, and GPS)
+    max_height: 0.50             # ~0.84 m above floor (hits every 1.0 m wall/obstacle)
+    angle_min: -3.14159265
+    angle_max: 3.14159265
+    angle_increment: 0.01745329  # 1 deg (matches 360 horizontal URDF samples)
+    scan_time: 0.05              # 20 Hz
+    range_min: 0.45              # Clears back corners of the 18x17 in box from front LiDAR
+    range_max: 12.0
+    use_inf: true
+    inf_epsilon: 1.0
