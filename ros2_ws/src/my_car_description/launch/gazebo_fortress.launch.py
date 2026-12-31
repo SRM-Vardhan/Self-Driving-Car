@@ -22,9 +22,7 @@ def generate_launch_description():
         gz_share, 'launch', 'gz_sim.launch.py'
     )
 
-    world_path = os.path.join(
-        pkg_share, 'worlds', 'turtlebot3_fortress_world.sdf'
-    )
+    world_path = os.path.join(pkg_share, 'worlds', 'real_car_arena.world')
 
     # Process the robot Xacro
     xacro_file = os.path.join(

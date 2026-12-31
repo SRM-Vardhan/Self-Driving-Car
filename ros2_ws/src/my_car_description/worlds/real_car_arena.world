@@ -1,0 +1,117 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <world name="real_car_arena">
+    <include><uri>model://ground_plane</uri></include>
+    <include><uri>model://sun</uri></include>
+
+    <!-- Preserves earlier Gazebo axis/heading alignment fix -->
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <latitude_deg>0.0</latitude_deg>
+      <longitude_deg>0.0</longitude_deg>
+      <elevation>0.0</elevation>
+      <heading_deg>180.0</heading_deg>
+    </spherical_coordinates>
+
+    <physics type="ode">
+      <real_time_update_rate>1000.0</real_time_update_rate>
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1</real_time_factor>
+    </physics>
+
+    <!-- Outer walls (12 m x 12 m interior, 1.0 m tall) -->
+    <model name="outer_walls">
+      <static>true</static>
+      <link name="walls">
+        <collision name="north_c"><pose>0 6.1 0.5 0 0 0</pose><geometry><box><size>12.4 0.2 1.0</size></box></geometry></collision>
+        <visual name="north_v">
+          <pose>0 6.1 0.5 0 0 0</pose>
+          <geometry><box><size>12.4 0.2 1.0</size></box></geometry>
+          <material><ambient>0.35 0.35 0.38 1</ambient><diffuse>0.45 0.45 0.48 1</diffuse></material>
+        </visual>
+
+        <collision name="south_c"><pose>0 -6.1 0.5 0 0 0</pose><geometry><box><size>12.4 0.2 1.0</size></box></geometry></collision>
+        <visual name="south_v">
+          <pose>0 -6.1 0.5 0 0 0</pose>
+          <geometry><box><size>12.4 0.2 1.0</size></box></geometry>
+          <material><ambient>0.35 0.35 0.38 1</ambient><diffuse>0.45 0.45 0.48 1</diffuse></material>
+        </visual>
+
+        <collision name="east_c"><pose>6.1 0 0.5 0 0 0</pose><geometry><box><size>0.2 12.0 1.0</size></box></geometry></collision>
+        <visual name="east_v">
+          <pose>6.1 0 0.5 0 0 0</pose>
+          <geometry><box><size>0.2 12.0 1.0</size></box></geometry>
+          <material><ambient>0.35 0.35 0.38 1</ambient><diffuse>0.45 0.45 0.48 1</diffuse></material>
+        </visual>
+
+        <collision name="west_c"><pose>-6.1 0 0.5 0 0 0</pose><geometry><box><size>0.2 12.0 1.0</size></box></geometry></collision>
+        <visual name="west_v">
+          <pose>-6.1 0 0.5 0 0 0</pose>
+          <geometry><box><size>0.2 12.0 1.0</size></box></geometry>
+          <material><ambient>0.35 0.35 0.38 1</ambient><diffuse>0.45 0.45 0.48 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <!-- 5 well-spaced obstacles (all >= 1.85 m clearance; spawn (0, 0) is open) -->
+    <model name="pillar_ne">
+      <static>true</static>
+      <pose>2.5 2.0 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><cylinder><radius>0.4</radius><length>1.0</length></cylinder></geometry></collision>
+        <visual name="v">
+          <geometry><cylinder><radius>0.4</radius><length>1.0</length></cylinder></geometry>
+          <material><ambient>0.7 0.35 0.2 1</ambient><diffuse>0.85 0.45 0.25 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="pillar_se">
+      <static>true</static>
+      <pose>3.0 -2.2 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><cylinder><radius>0.4</radius><length>1.0</length></cylinder></geometry></collision>
+        <visual name="v">
+          <geometry><cylinder><radius>0.4</radius><length>1.0</length></cylinder></geometry>
+          <material><ambient>0.7 0.35 0.2 1</ambient><diffuse>0.85 0.45 0.25 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="wall_west">
+      <static>true</static>
+      <pose>-2.5 0.0 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.4 3.0 1.0</size></box></geometry></collision>
+        <visual name="v">
+          <geometry><box><size>0.4 3.0 1.0</size></box></geometry>
+          <material><ambient>0.25 0.45 0.65 1</ambient><diffuse>0.35 0.55 0.78 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="box_north">
+      <static>true</static>
+      <pose>0.0 3.2 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.8 0.8 1.0</size></box></geometry></collision>
+        <visual name="v">
+          <geometry><box><size>0.8 0.8 1.0</size></box></geometry>
+          <material><ambient>0.55 0.55 0.6 1</ambient><diffuse>0.7 0.7 0.75 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="box_south">
+      <static>true</static>
+      <pose>0.0 -3.2 0.5 0 0 0</pose>
+      <link name="link">
+        <collision name="c"><geometry><box><size>0.8 0.8 1.0</size></box></geometry></collision>
+        <visual name="v">
+          <geometry><box><size>0.8 0.8 1.0</size></box></geometry>
+          <material><ambient>0.55 0.55 0.6 1</ambient><diffuse>0.7 0.7 0.75 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>

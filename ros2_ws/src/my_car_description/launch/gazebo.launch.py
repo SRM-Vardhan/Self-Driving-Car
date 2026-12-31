@@ -15,7 +15,7 @@ def generate_launch_description():
     os.environ['GAZEBO_MODEL_PATH'] = (
         f'{tb3_models_path}:{existing_model_path}' if existing_model_path else tb3_models_path
     )
-    world_path = os.path.join(pkg_share, 'worlds', 'turtlebot3_arena.world')
+    world_path = os.path.join(pkg_share, 'worlds', 'real_car_arena.world')
 
     # 1. Process the URDF
     xacro_file = os.path.join(pkg_share, 'urdf', 'my_car.urdf.xacro')
@@ -39,9 +39,9 @@ def generate_launch_description():
         executable='spawn_entity.py',
         arguments=['-topic', 'robot_description',
                 '-entity', 'my_car',
-                '-x', '-2.0',  # Safe distance from the center pillars
-                '-y', '-0.5',  # Slightly offset to avoid the back wall
-                '-z', '0.5'],  # Drop from 50cm to let gravity settle it
+                '-x', '0.0',  # Safe distance from the center pillars
+                '-y', '0.0',  # Slightly offset to avoid the back wall
+                '-z', '0.05'],  # Drop from 50cm to let gravity settle it
         output='screen'
     )
 
