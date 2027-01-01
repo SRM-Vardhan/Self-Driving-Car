@@ -51,11 +51,11 @@ local_planner_node:
 skid_steer_driver:
   ros__parameters:
     use_sim_time: false
-    dry_run: true                  # Flip to false ONLY after verifying pins & elevating wheels
+    dry_run: false                  # Flip to false ONLY after verifying pins & elevating wheels
     track_width: 0.559              # Measure real left-to-right wheel center distance [m]
     skid_slip_factor: 1.2          # Increase if car under-turns on floor; decrease if it over-turns
     max_wheel_speed_mps: 0.6       # Physical wheel speed at 100% duty [m/s]
-    max_duty: 0.60                 # Safety cap during initial testing
+    max_duty: 0.30                 # Safety cap during initial testing
     min_duty: 0.0
     speed_deadband_mps: 0.01
     max_duty_rate: 2.0             # Max duty/sec ramp (protects LiFePO4 BMS & buck rails)
@@ -77,7 +77,7 @@ skid_steer_driver:
 wheel_encoder:
   ros__parameters:
     use_sim_time: false
-    dry_run: true                  # Flip to false after wiring 3.3V-safe encoder A/B lines
+    dry_run: false                  # Flip to false after wiring 3.3V-safe encoder A/B lines
     gpio_chip: "/dev/gpiochip0"
     left_a_line: -1
     left_b_line: -1
